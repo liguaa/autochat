@@ -1,0 +1,184 @@
+
+\documentclass[border=8pt, multi, tikz]{standalone} 
+\usepackage{import}
+\subimport{D:/projects/PlotNeuralNet/layers/}{init}
+\usetikzlibrary{positioning}
+\usetikzlibrary{3d} %for including external image 
+
+\usepackage{amsmath,amssymb,fontspec,xeCJK}
+\setmainfont{TeX Gyre Heros}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+\usetikzlibrary{calc,fit,backgrounds}
+\definecolor{Ink}{HTML}{172D41}
+\definecolor{Muted}{HTML}{536879}
+\definecolor{Blue}{HTML}{A3C6E8}
+\definecolor{Teal}{HTML}{94CEBF}
+\definecolor{Gold}{HTML}{E9C77F}
+\definecolor{Lilac}{HTML}{C5B6DE}
+\definecolor{Rule}{HTML}{D6E0E7}
+\definecolor{Paper}{HTML}{F6F8FA}
+
+\def\ConvColor{rgb:yellow,5;red,2.5;white,5}
+\def\ConvReluColor{rgb:yellow,5;red,5;white,5}
+\def\PoolColor{rgb:red,1;black,0.3}
+\def\UnpoolColor{rgb:blue,2;green,1;black,0.3}
+\def\FcColor{rgb:blue,5;red,2.5;white,5}
+\def\FcReluColor{rgb:blue,5;red,5;white,4}
+\def\SoftmaxColor{rgb:magenta,5;black,7}   
+\def\SumColor{rgb:blue,5;green,15}
+
+\newcommand{\copymidarrow}{\tikz \draw[-Stealth,line width=0.8mm,draw={rgb:blue,4;red,1;green,1;black,3}] (-0.3,0) -- ++(0.3,0);}
+
+\begin{document}
+\begin{tikzpicture}
+\tikzstyle{connection}=[ultra thick,every node/.style={sloped,allow upside down},draw=\edgecolor,opacity=0.7]
+\tikzstyle{copyconnection}=[ultra thick,every node/.style={sloped,allow upside down},draw={rgb:blue,4;red,1;green,1;black,3},opacity=0.7]
+
+\tikzset{
+  every node/.style={font=\sffamily\small,text=Ink},
+  arrow/.style={-{Stealth[length=2.4mm]},line width=.75pt,draw=Muted},
+  aux/.style={arrow,dashed,draw=Muted},
+  op/.style={draw=Rule,fill=Paper,rounded corners=2pt,align=center,
+    minimum height=1.05cm,inner sep=7pt},
+  note/.style={align=left,font=\sffamily\small,text=Muted},
+  section/.style={anchor=west,font=\sffamily\bfseries\large},
+}
+\path[use as bounding box] (-.6,1.1) rectangle (32.7,-22.2);
+\node[anchor=west,font=\sffamily\bfseries\Huge] at (0,.25) {Laya 网络架构};
+\node[anchor=east,text=Muted] at (32,.25) {SOURCE-VERIFIED / ENGLISH CHECKPOINT};
+\node[note,anchor=west] at (0,-.65) {convaiinnovations/laya · ModernBERT-large · 单次前向计算选项分数 · 非自回归决策};
+\draw[Rule] (0,-1.2)--(32,-1.2);
+\node[section] at (0,-1.8) {01 / 主干与决策路径};
+\node[op,minimum width=30.8cm,font=\ttfamily\small] at (16,-2.85)
+{[CLS] type question: instructions [SEP] [MASK] option 0 [MASK] option 1 ... [SEP] state [SEP]};
+\node[note,anchor=east] at (32,-3.65) {$B$ = 批内问题数\quad $L\leq512$（此检查点配置）\quad $K$ = 填充后的选项数\quad $d=1024$};
+
+\pic[shift={(0,0,0)}] at (1.1,-5.3,0) 
+    {Box={
+        name=enc,
+        caption=,
+        xlabel={{, }},
+        zlabel=,
+        fill=Blue,
+        height=11,
+        width=14,
+        depth=10
+        }
+    };
+\node[align=center,font=\sffamily\bfseries] at (2.5,-7.05) {ModernBERT-large};
+\node[align=center,text=Muted,font=\sffamily\footnotesize] at (2.5,-7.75) {28 层双向编码器\\16 heads · FFN 2624};
+\node[align=center,font=\sffamily\small] at (2.5,-8.4) {$[B,L,1024]$};
+
+\pic[shift={(0,0,0)}] at (6.5,-5.3,0) 
+    {Box={
+        name=typed,
+        caption=,
+        xlabel={{, }},
+        zlabel=,
+        fill=Gold,
+        height=10,
+        width=5,
+        depth=9
+        }
+    };
+\node[align=center,font=\sffamily\bfseries] at (7.0,-7.05) {加入类型向量};
+\node[align=center,text=Muted,font=\sffamily\footnotesize] at (7.0,-7.75) {Embedding(3, 1024)\\沿全部 token 广播相加};
+\node[align=center,font=\sffamily\small] at (7.0,-8.4) {$[B,L,1024]$};
+
+\pic[shift={(0,0,0)}] at (11.6,-5.3,0) 
+    {Box={
+        name=head,
+        caption=,
+        xlabel={{, }},
+        zlabel=,
+        fill=Teal,
+        height=12,
+        width=9,
+        depth=10
+        }
+    };
+\node[align=center,font=\sffamily\bfseries] at (12.5,-7.05) {Transformer head};
+\node[align=center,text=Muted,font=\sffamily\footnotesize] at (12.5,-7.75) {2 层 · 16 heads\\FFN 4096 · Pre-LN};
+\node[align=center,font=\sffamily\small] at (12.5,-8.4) {$[B,L,1024]$};
+
+\pic[shift={(0,0,0)}] at (17.2,-5.3,0) 
+    {Box={
+        name=gather,
+        caption=,
+        xlabel={{, }},
+        zlabel=,
+        fill=Gold,
+        height=8,
+        width=5,
+        depth=8
+        }
+    };
+\node[align=center,font=\sffamily\bfseries] at (17.7,-7.05) {Gather markers};
+\node[align=center,text=Muted,font=\sffamily\footnotesize] at (17.7,-7.75) {提取所有 [MASK] 位置\\每个选项对应一个向量};
+\node[align=center,font=\sffamily\small] at (17.7,-8.4) {$[B,K,1024]$};
+
+\pic[shift={(0,0,0)}] at (22.1,-5.3,0) 
+    {Box={
+        name=scorer,
+        caption=,
+        xlabel={{, }},
+        zlabel=,
+        fill=Lilac,
+        height=8,
+        width=7,
+        depth=7
+        }
+    };
+\node[align=center,font=\sffamily\bfseries] at (22.8,-7.05) {共享选项评分头};
+\node[align=center,text=Muted,font=\sffamily\footnotesize] at (22.8,-7.75) {LayerNorm + MLP\\全部选项共用参数};
+\node[align=center,font=\sffamily\small] at (22.8,-8.4) {$z:[B,K]$};
+
+\draw[arrow] (enc-east)--(typed-west);
+\draw[arrow] (typed-east)--(head-west);
+\draw[arrow] (head-east)--(gather-west);
+\draw[arrow] (gather-east)--(scorer-west);
+\draw[arrow] (2.5,-3.43)--(2.5,-3.75);
+\node[op,minimum width=3.6cm,fill=Teal!30] (prob) at (29.7,-5.3) {屏蔽填充选项\\$p=\operatorname{softmax}(z/T)$};
+\draw[arrow] (scorer-east)--(prob.west);
+\node[align=center,font=\sffamily\bfseries] at (29.7,-7.05) {类型化输出};
+\node[align=center,text=Muted,font=\sffamily\footnotesize] at (29.7,-7.75) {Choice / Score / Noul\\由普通代码转换结果};
+\node at (29.7,-8.4) {$p:[B,K]$};
+\draw[Rule] (0,-9)--(32,-9);
+\node[section] at (0,-9.65) {02 / 决策评分头展开};
+\node[note,anchor=east] at (32,-9.65) {每个选项一个标量分数；动态选项通过输入文本表示};
+\node[op,minimum width=3.5cm] (m) at (2,-11.1) {选项向量 $m_k$\\$1024$};
+\node[op,minimum width=3.5cm] (ln) at (7,-11.1) {LayerNorm\\$1024$};
+\node[op,minimum width=3.5cm,fill=Lilac!25] (fc1) at (12,-11.1) {Linear\\$1024\rightarrow1024$};
+\node[op,minimum width=3.5cm] (gelu) at (17,-11.1) {GELU};
+\node[op,minimum width=3.5cm,fill=Lilac!25] (fc2) at (22,-11.1) {Linear\\$1024\rightarrow1$};
+\node[op,minimum width=5.1cm,fill=Teal!25] (z) at (29,-11.1) {每个问题收集 $K$ 个 logits\\屏蔽 padding，除以温度 $T$};
+\draw[arrow] (m)--(ln); \draw[arrow] (ln)--(fc1); \draw[arrow] (fc1)--(gelu);
+\draw[arrow] (gelu)--(fc2); \draw[arrow] (fc2)--(z);
+\node[note,anchor=west] at (0,-12.45) {额外 2 层 Transformer：每层为 Pre-LN 自注意力 + 残差，再接 Pre-LN FFN + 残差；FFN 使用默认 ReLU，dropout = 0.1。};
+\node[note,anchor=west] at (0,-13.1) {ModernBERT 主干：局部双向注意力窗口配置 128，每 3 层插入全局注意力（从第 1 层开始）；输出宽度始终为 1024。};
+\draw[Rule] (0,-13.8)--(32,-13.8);
+\node[section] at (0,-14.45) {03 / 辅助行动分支（act\_head）};
+\node[note,anchor=east] at (32,-14.45) {独立于选项概率输出；同一次 forward 返回 act\_logits};
+\node[op,minimum width=7.0cm] (cls) at (3.6,-16) {2 层 head 后的 [CLS] 向量\\$h_{:,0}\in\mathbb{R}^{1024}$};
+\node[op,minimum width=7.0cm] (feat) at (3.6,-18) {从 $\operatorname{softmax}(\operatorname{detach}(z))$ 取 4 个统计量\\最大概率 / top1-top2 / 归一化熵 / $K/255$};
+\node[op,minimum width=3.2cm] (cat) at (10.5,-17) {Concat\\$1024+4=1028$};
+\node[op,minimum width=3.2cm,fill=Lilac!25] (act1) at (15.5,-17) {Linear\\$1028\rightarrow256$};
+\node[op,minimum width=2.6cm] (actgelu) at (20,-17) {GELU};
+\node[op,minimum width=3.2cm,fill=Lilac!25] (act2) at (24.2,-17) {Linear\\$256\rightarrow2$};
+\node[op,minimum width=3.4cm] (actout) at (29.6,-17) {行动 logits $[B,2]$\\act / escalate};
+\draw[aux] (cls.east)--(cat.west); \draw[aux] (feat.east)--(cat.west);
+\draw[aux] (cat)--(act1); \draw[aux] (act1)--(actgelu); \draw[aux] (actgelu)--(act2); \draw[aux] (act2)--(actout);
+\draw[Rule] (0,-19)--(32,-19);
+\node[note,anchor=north west,text width=15.2cm] at (0,-19.45)
+{\textbf{并行的含义}\quad 每个问题构造一条包含 state 的独立序列，再组成 batch。选项在序列内部共同编码。此实现并未将共享 state 只编码一次再供所有问题读取。};
+\node[note,anchor=north west,text width=15.2cm] at (16.6,-19.45)
+{\textbf{结果转换}\quad Choice 取最大概率选项；Score 为等级的概率加权和；Noul 取 true 的概率。温度按问题类型与选项数量桶选择，属于推理后处理。};
+\node[anchor=west,text=Muted,font=\sffamily\scriptsize] at (0,-21.35)
+{依据：laya/common.py + agent.py @ 9ac2115；convaiinnovations/laya 配置 @ c5d7873。核对日期：2026-11-02。};
+\node[anchor=west,text=Muted,font=\sffamily\scriptsize] at (0,-21.85)
+{绘制：PlotNeuralNet（3D Box + Python 接口）。蓝=编码器；绿=额外 Transformer / 概率；紫=MLP；金=类型信息 / 位置提取。方块比例为示意。};
+
+\end{tikzpicture}
+\end{document}
